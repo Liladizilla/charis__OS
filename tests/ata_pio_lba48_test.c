@@ -129,8 +129,8 @@ int main(void) {
 
     /* ATA LBA48 task files are programmed high-order bytes first, then
      * low-order bytes. The selected device is primary master, LBA mode. */
-    expect_write(0u, ATA_TEST_DRIVE, 0x40u,
-                 "select primary master with LBA mode and reserved bits clear");
+    expect_write(0u, ATA_TEST_DRIVE, 0xE0u,
+                 "select primary master with required ATA fixed bits and LBA mode");
     expect_write(1u, ATA_TEST_SECTOR_COUNT, 0u,
                  "write high sector-count byte first");
     expect_write(2u, ATA_TEST_LBA_LOW, 0x56u,
