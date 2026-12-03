@@ -177,6 +177,11 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/ata_identify_test.c kernel/ata_identify.c -o /tmp/ata_identify_test
           /tmp/ata_identify_test
 
+      - name: Test ATA LBA48 PIO task-file ordering and bounds
+        run: |
+          gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/ata_pio_lba48_test.c kernel/ata.c kernel/ata_identify.c -o /tmp/ata_pio_lba48_test
+          /tmp/ata_pio_lba48_test
+
       - name: Test PCI configuration header and BAR decoding
         run: |
           gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_decode_test.c kernel/pci_decode.c -o /tmp/pci_decode_test
@@ -300,6 +305,14 @@ jobs:
         run: |
           set -e
           ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 45
+
+      - name: Verify ATA LBA48 backup GPT reads above the 32-bit LBA boundary
+        run: |
+          set -euo pipefail
+          python3 tools/create_lba48_gpt_disk.py build/lba48-gpt-test.raw
+          ./tools/verify-boot.sh build/charisos-vm.iso \
+            --storage-test-disk build/lba48-gpt-test.raw \
+            --require-gpt-backup --timeout 90
 
       - name: Authorized ELF exec boots in a fresh address space
         run: |
