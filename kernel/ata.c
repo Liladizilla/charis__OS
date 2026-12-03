@@ -115,9 +115,10 @@ bool ata_read_sector64(u64 lba, void* buffer) {
     /* READ SECTORS EXT takes the high-order task-file bytes first, followed
      * by the low-order bytes. Keep this API single-sector and read-only until
      * write ordering, flush semantics and recovery have separate coverage. */
-    /* Device bit 4 selects the primary master, bit 6 selects LBA mode;
-     * obsolete/reserved Device-register bits remain clear. */
-    outb(ATA_DRIVE, 0x40u);
+    /* ATA requires Device/Head bits 7 and 5 to be one; bit 6 selects
+     * LBA mode and bit 4 selects master (zero). For a primary-master LBA48
+     * command the fixed device value is therefore 0xE0. */
+    outb(ATA_DRIVE, 0xE0u);
     io_delay();
     outb(ATA_SECTOR_COUNT, 0u);
     outb(ATA_LBA_LOW, (u8)(lba >> 24));
