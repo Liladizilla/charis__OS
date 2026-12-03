@@ -81,6 +81,21 @@ low-order and type-specific high-order attribute bits are preserved.
 The array is capped at 128 entries and 64 KiB. Primary metadata and EBR traversal still use the bounded LBA28 path. A separate single-sector, read-only LBA48 command verifies backup GPT metadata above the LBA28 window. It does not enable writes or make a partition an installation target. Partitions beyond the LBA28 I/O window remain visible as
 present but not accessible through this driver.
 
+### High-LBA runtime regression
+
+CI also builds a sparse raw GPT disk whose capacity is greater than 2 TiB
+(`2^32 + 65,536` logical sectors). Its primary GPT is in the normal low-LBA
+region, while the backup entry array and backup header are above LBA
+`0xFFFFFFFF`. QEMU attaches this fixture as the primary-master IDE device,
+boots the CharisOS ISO, and requires the kernel to print the successful
+primary/backup GPT verification marker. This exercises the actual ATA
+`READ SECTORS EXT` PIO command path and backup CRC comparison, rather than
+only mocking the address decoder or task-file writes.
+
+This is a QEMU IDE-controller regression, not physical-disk qualification.
+A real ATA controller and high-capacity device still need a separate hardware
+test before this path is relied on outside emulation.
+
 The primary GPT parser accepts revision 1.0 headers with a bounded header
 size, requires the reserved header tail to be zero, and accepts a declared
 entry-array payload up to 64 KiB with entry sizes of 128, 256 or 512 bytes (the
