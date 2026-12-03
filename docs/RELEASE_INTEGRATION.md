@@ -52,7 +52,7 @@ The `.github/workflows/release-images.yml` workflow runs when a version tag
 (`v*`) is pushed. It only publishes a tag whose commit is reachable from
 `main` and has a successful main-branch CI run for the same commit. It then
 builds graphical and text-only ISO/USB images from that exact tagged tree,
-runs the release boot gates, verifies that each ISO/USB pair is byte-identical,
+runs BIOS and UEFI QEMU boot gates for CD, IDE raw-disk and USB mass-storage presentations, verifies that each ISO/USB pair is byte-identical,
 creates SHA-256 checksums and publishes the assets to the matching GitHub
 Release. Existing releases are never silently overwritten.
 
