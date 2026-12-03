@@ -17,10 +17,14 @@
 # own output on a runner with no TTY.
 #
 # Usage:
-#   verify-boot.sh <image> [--disk] [--usb] [--uefi] [--elf-test-disk PATH] [--expect-elf-exec] [--require-ipc-wait] [--require-ipc-service] [--timeout SECONDS]
+#   verify-boot.sh <image> [--disk] [--usb] [--uefi] [--elf-test-disk PATH] [--storage-test-disk PATH] [--require-gpt-backup] [--expect-elf-exec] [--require-ipc-wait] [--require-ipc-service] [--timeout SECONDS]
 #
 #   --disk     attach the raw image as an emulated IDE hard disk
 #   --usb      attach the raw image as a USB mass-storage device
+#   --storage-test-disk PATH
+#              attach a second raw IDE disk while booting the ISO
+#   --require-gpt-backup
+#              require the kernel to verify backup GPT through ATA LBA48
 #   --uefi     boot with OVMF instead of legacy BIOS
 #   --kvm      use KVM hardware acceleration when the host allows it
 #
@@ -47,6 +51,8 @@ NEEDS_DISPLAY=0
 TIMEOUT=60
 LOG=""
 ELF_TEST_DISK=""
+STORAGE_TEST_DISK=""
+REQUIRE_GPT_BACKUP=0
 EXPECT_ELF_SUCCESS=0
 REQUIRE_VMM_TESTS=0
 REQUIRE_WAITPID=0
@@ -62,6 +68,8 @@ while [ $# -gt 0 ]; do
         --uefi)   FIRMWARE="${OVMF:-/usr/share/edk2/ovmf/OVMF_CODE.fd}"; shift ;;
         --kvm)    USE_KVM=1; shift ;;
         --elf-test-disk) ELF_TEST_DISK="$2"; shift 2 ;;
+        --storage-test-disk) STORAGE_TEST_DISK="$2"; shift 2 ;;
+        --require-gpt-backup) REQUIRE_GPT_BACKUP=1; shift ;;
         --expect-elf-exec) EXPECT_ELF_SUCCESS=1; shift ;;
         --require-vmm-tests) REQUIRE_VMM_TESTS=1; shift ;;
         --require-waitpid) REQUIRE_WAITPID=1; shift ;;
@@ -79,6 +87,15 @@ done
 if [ -n "$ELF_TEST_DISK" ]; then
     [ -f "$ELF_TEST_DISK" ] || { echo "verify-boot.sh: ELF test disk not found: $ELF_TEST_DISK" >&2; exit 2; }
     [ "$ATTACH" = "cd" ] || { echo "verify-boot.sh: --elf-test-disk requires CD boot mode" >&2; exit 2; }
+fi
+if [ -n "$STORAGE_TEST_DISK" ]; then
+    [ -f "$STORAGE_TEST_DISK" ] || { echo "verify-boot.sh: storage test disk not found: $STORAGE_TEST_DISK" >&2; exit 2; }
+    [ "$ATTACH" = "cd" ] || { echo "verify-boot.sh: --storage-test-disk requires CD boot mode" >&2; exit 2; }
+    [ -z "$ELF_TEST_DISK" ] || { echo "verify-boot.sh: choose only one extra IDE test disk" >&2; exit 2; }
+fi
+if [ "$REQUIRE_GPT_BACKUP" = "1" ] && [ -z "$STORAGE_TEST_DISK" ]; then
+    echo "verify-boot.sh: --require-gpt-backup requires --storage-test-disk" >&2
+    exit 2
 fi
 if [ "$EXPECT_ELF_SUCCESS" = "1" ] && [ -z "$ELF_TEST_DISK" ]; then
     echo "verify-boot.sh: --expect-elf-exec requires --elf-test-disk" >&2
@@ -113,6 +130,9 @@ else
 fi
 if [ -n "$ELF_TEST_DISK" ]; then
     DRIVE+=(-drive "file=$ELF_TEST_DISK,format=raw,if=ide,index=0,snapshot=on")
+    BOOT_ORDER=(-boot order=d)
+elif [ -n "$STORAGE_TEST_DISK" ]; then
+    DRIVE+=(-drive "file=$STORAGE_TEST_DISK,format=raw,if=ide,index=0,snapshot=on")
     BOOT_ORDER=(-boot order=d)
 else
     # USB mode uses the per-device bootindex set on usb-storage. Do not also
@@ -309,6 +329,11 @@ grep -q 'Built:' "$LOG" \
 
 grep -q '\[BOOT\] init complete, entering scheduler' "$LOG" \
     || fail "kernel did not complete initialisation — it hung or halted"
+
+if [ "$REQUIRE_GPT_BACKUP" = "1" ]; then
+    grep -q '\[STORAGE\] primary and backup GPT verified:' "$LOG" \
+        || fail "kernel did not verify high-LBA backup GPT through ATA READ SECTORS EXT"
+fi
 
 grep -q 'Hello from user mode!' "$LOG" \
     || fail "ring-3 task did not complete its print syscall"
