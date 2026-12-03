@@ -1,5 +1,7 @@
 # CharisOS
 
+![CharisOS desktop workspace, 14 November 2026 QEMU framebuffer capture](docs/screenshots/charisos-desktop-2026-11-14.jpg)
+
 **A native x86_64 operating system built from the ground up in freestanding C and NASM.**
 
 [![CI](https://github.com/Liladizilla/charis__OS/actions/workflows/ci.yml/badge.svg)](https://github.com/Liladizilla/charis__OS/actions/workflows/ci.yml)
@@ -44,11 +46,24 @@ For the authoritative subsystem-by-subsystem roadmap, see [TODO.md](./TODO.md). 
 
 ## Desktop captures
 
-The checked-in image below is a **real 1024×768 QEMU framebuffer capture**, not a mockup. It documents the 12 November 2026 workspace; the latest 14 November capture set is linked separately below because the CI artifact contains several distinct pointer, Settings and native-app states.
+The checked-in image below is the latest available **14 November 2026 QEMU desktop capture**, embedded directly in this README. It shows the running CharisOS workspace rather than a mockup.
 
-![CharisOS desktop workspace, QEMU capture from 12 November 2026](docs/screenshots/charisos-desktop-2026-11-12.png)
 
-The latest [desktop capture artifact from workflow run #1055](https://github.com/Liladizilla/charis__OS/actions/runs/43618402243#artifacts) contains the 14 November workspace, desktop right-click context menu, Display Settings launch, pointer movement/restoration, Browser, Files, multi-window, maximized/resized windows, Settings at 200% and 300% text, the Settings search interaction, post-reboot Settings capture, Calculator, Terminal and serial/QEMU logs. GitHub retains workflow artifacts for a limited period. The checked-in image above remains the earlier 12 November reference.
+The full 14 November capture set, including additional application, pointer, Settings and multi-window states, remains available in [workflow run #1055 artifacts](https://github.com/Liladizilla/charis__OS/actions/runs/43618402243#artifacts).
+
+### Settings and appearance
+
+The Settings capture documents the current native Display controls. The Appearance capture shows the wallpaper and style selector. It demonstrates the available controls, not a claim that every wallpaper has been captured after application.
+
+![CharisOS Settings with Display controls](docs/screenshots/charisos-settings.webp)
+
+![CharisOS Appearance settings and wallpaper choices](docs/screenshots/charisos-appearance.webp)
+
+### Native Terminal
+
+The Terminal capture shows the kernel-owned command environment running inside its own desktop window.
+
+![CharisOS Terminal running native commands](docs/screenshots/charisos-terminal.webp)
 
 Run #1055 passed the complete build, host regression, BIOS/ring-3, ELF, VMM, waitpid, IPC, kernel-stack guard and desktop/persistence gates. The Settings rail’s exact 456/912 px maximum is accepted by the runtime and CI. The gate also verifies the right-click menu opens Display Settings and captures the actual framebuffer.
 
@@ -369,7 +384,7 @@ first in the boot order if the machine also has an installed OS.
 **Bare-metal caveats — read before testing.** The kernel is narrower than a
 normal bootloader in ways that matter on real hardware:
 
-- **Storage is legacy primary-master ATA PIO only** (ports `0x1F0`–`0x1F7`). ATA IDENTIFY reports model, serial, firmware, logical-sector size and total capacity. Read/write access remains 512-byte LBA28, bounded to the reported addressable range. LBA48 capacity is recorded but LBA48 I/O, primary-slave/secondary-channel discovery, AHCI, NVMe and USB storage are not implemented. The installer has no partition writer. Read-only MBR and bounded EBR logical-partition discovery, plus primary and backup GPT header/entry-array validation, are available. Backup verification remains limited by the current LBA28 PIO access window; see the [storage discovery contract](./docs/installer-storage.md).
+- **Storage is currently legacy primary-master ATA PIO** (ports `0x1F0`–`0x1F7`). ATA IDENTIFY reports model, serial, firmware, logical-sector size and total capacity. Ordinary sector reads/writes use bounded 512-byte LBA28 PIO; a separate single-sector LBA48 PIO read path is used only for backup GPT metadata and remains read-only. Primary-slave/secondary-channel discovery, AHCI, NVMe and USB storage are not implemented. The installer has no partition writer. Read-only MBR and bounded EBR logical-partition discovery, plus primary and backup GPT header/entry-array validation, are available when the device exposes the required ATA access; see the [storage discovery contract](./docs/installer-storage.md).
   There is no AHCI or NVMe driver, so on a machine that only exposes AHCI there
   will be no filesystem and the kernel falls back to defaults. This is not a
   regression; it is simply unimplemented.
