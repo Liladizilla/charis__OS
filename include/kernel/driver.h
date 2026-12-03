@@ -11,11 +11,14 @@ typedef struct {
     uint32_t device_id;                 /* 0 = match any */
     uint8_t pci_class;
     uint8_t pci_subclass;
+    uint8_t programming_interface; /* 0 = match any */
+
 } driver_t;
 
 void driver_init(void);
 void driver_register(driver_t* drv);
 void driver_scan_and_bind(void);
+bool driver_matches_device(const driver_t* drv, const pci_device_t* dev);
 
 /* Driver list is exported for use by subsystems */
 extern driver_t* driver_list;
