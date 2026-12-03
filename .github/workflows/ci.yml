@@ -182,6 +182,11 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_decode_test.c kernel/pci_decode.c -o /tmp/pci_decode_test
           /tmp/pci_decode_test
 
+      - name: Test PCI config-space enumeration and BAR extraction
+        run: |
+          gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_scan_test.c kernel/pci.c kernel/pci_decode.c -o /tmp/pci_scan_test
+          /tmp/pci_scan_test
+
       - name: Test CharisOS emblem RLE asset integrity
         run: python3 tests/logo_asset_test.py
 
