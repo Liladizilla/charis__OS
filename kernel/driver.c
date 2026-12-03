@@ -26,10 +26,12 @@ static driver_t hda_driver = {
     .name = "intel_hda",
     .probe = hda_driver_probe,
     .remove = NULL,
-    .vendor_id = 0x8086,   /* Intel */
-    .device_id = 0x2668,   /* Intel ICH HDA */
-    .pci_class = PCI_CLASS_SERIAL, /* Audio controller class */
-    .pci_subclass = 0x03   /* HDA subclass */
+    /* Match the PCI audio class, then let the probe filter supported
+     * vendor/device IDs. This keeps Intel and AMD HDA IDs reachable. */
+    .vendor_id = 0,
+    .device_id = 0,
+    .pci_class = PCI_CLASS_MULTIMEDIA,
+    .pci_subclass = PCI_SUBCLASS_HD_AUDIO
 };
 
 void driver_init(void) {
@@ -70,12 +72,7 @@ void driver_scan_and_bind(void) {
         /* Find matching driver */
         for (int j = 0; j < driver_count; j++) {
             driver_t* drv = &driver_list[j];
-            bool vendor_match = (drv->vendor_id == dev->vendor_id);
-            bool device_match = (drv->device_id == 0 || drv->device_id == dev->device_id);
-            bool class_match = (drv->pci_class == 0 || drv->pci_class == dev->pci_class);
-            bool subclass_match = (drv->pci_subclass == 0 || drv->pci_subclass == dev->pci_subclass);
-            
-            if (vendor_match && device_match && class_match && subclass_match) {
+            if (driver_matches_device(drv, dev)) {
                 vga_printf("Probing driver %s for PCI %x:%x\n", drv->name, 
                         dev->vendor_id, dev->device_id);
                 if (drv->probe) {

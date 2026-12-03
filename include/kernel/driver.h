@@ -11,11 +11,14 @@ typedef struct {
     uint32_t device_id;                 /* 0 = match any */
     uint8_t pci_class;
     uint8_t pci_subclass;
+    uint8_t programming_interface; /* 0 = match any */
+
 } driver_t;
 
 void driver_init(void);
 void driver_register(driver_t* drv);
 void driver_scan_and_bind(void);
+bool driver_matches_device(const driver_t* drv, const pci_device_t* dev);
 
 /* Driver list is exported for use by subsystems */
 extern driver_t* driver_list;
@@ -29,12 +32,14 @@ extern int driver_capacity;
 #define PCI_CLASS_STORAGE     0x01
 #define PCI_CLASS_NETWORK     0x02
 #define PCI_CLASS_DISPLAY     0x03
+#define PCI_CLASS_MULTIMEDIA  0x04
 #define PCI_CLASS_INPUT       0x09
 #define PCI_CLASS_SERIAL      0x07
 
 /* Storage subclasses */
 #define PCI_SUBCLASS_IDE      0x01
 #define PCI_SUBCLASS_AHCI     0x06
+#define PCI_SUBCLASS_HD_AUDIO 0x03
 #define PCI_SUBCLASS_NVME     0x08
 
 /* Network subclasses */
