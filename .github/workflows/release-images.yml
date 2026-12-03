@@ -107,6 +107,7 @@ jobs:
           set -euo pipefail
           VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-vm.iso --uefi --timeout 45
           VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-usb.img --disk --uefi --timeout 45
+          VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-usb.img --usb --uefi --timeout 45
 
       - name: Verify image pairs and generate checksums
         run: |
@@ -141,8 +142,10 @@ jobs:
 
           ## Boot validation
 
-          The release job passed BIOS CD, raw-disk/USB, text-only, ELF smoke-test,
-          and UEFI CD plus raw-disk boot checks in QEMU. The matching main-branch
+          The release job passed BIOS CD, raw IDE-disk, USB mass-storage, text-only and
+          ELF smoke-test paths, plus UEFI CD, raw IDE-disk and USB mass-storage
+          boot checks in QEMU. The USB paths attach the image to an emulated USB
+          mass-storage device; they do not constitute physical-PC testing. The matching main-branch
           CI run also passed before this release job started.
 
           These results validate the recorded firmware/emulator configurations.
