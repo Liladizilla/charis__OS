@@ -100,7 +100,7 @@ jobs:
           ./tools/verify-boot.sh build/charisos-text.iso
           ./tools/verify-boot.sh build/charisos-text-usb.img --disk
 
-      - name: Require UEFI CD and raw-disk boot validation
+      - name: Require UEFI CD, IDE-disk and USB-storage boot validation
         env:
           OVMF: ${{ steps.firmware.outputs.ovmf }}
         run: |
