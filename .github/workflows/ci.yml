@@ -177,6 +177,11 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/ata_identify_test.c kernel/ata_identify.c -o /tmp/ata_identify_test
           /tmp/ata_identify_test
 
+      - name: Test PCI configuration header and BAR decoding
+        run: |
+          gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_decode_test.c kernel/pci_decode.c -o /tmp/pci_decode_test
+          /tmp/pci_decode_test
+
       - name: Test CharisOS emblem RLE asset integrity
         run: python3 tests/logo_asset_test.py
 
