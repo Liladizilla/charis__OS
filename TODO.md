@@ -278,7 +278,7 @@ The current catalog and capability boundaries are documented in [docs/settings-a
 ## Phase 11: Hardware Abstraction (PARTIAL)
 - [x] HDA audio driver with PCI binding (hda.c) - probe logic fixed
 - [x] USB device enumeration placeholder (usb.c - stub)
-- [x] Driver framework with probe/remove callbacks (driver.c) - wildcard match bug fixed
+- [x] Driver framework with probe/remove callbacks and explicit wildcard vendor/device/class/subclass/programming-interface matching; host tests cover generic AHCI-style class binding.
 - [x] Decode PCI revision, programming interface, subclass, class code and header type from correctly aligned config-space dwords; host regression covers the byte fields.
 - [x] Preserve 32-bit raw BAR values and decode I/O, 32-bit memory and paired 64-bit memory BARs without destructive size probing; host regression covers flags, address masks and invalid pairs.
 - [ ] Add PCI bridge topology traversal, resource-window validation and safe MMIO mapping before binding AHCI/NVMe drivers.
