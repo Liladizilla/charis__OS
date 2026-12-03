@@ -65,6 +65,20 @@ int main(void) {
     expect(!driver_matches_device(&exact, &ahci),
            "programming-interface mismatch is rejected");
 
+    pci_device_t audio = ahci;
+    audio.vendor_id = 0x1022u;
+    audio.device_id = 0x1487u;
+    audio.pci_class = PCI_CLASS_MULTIMEDIA;
+    audio.pci_subclass = PCI_SUBCLASS_HD_AUDIO;
+    audio.programming_interface = 0u;
+    driver_t generic_hda = {
+        .name = "generic-hda",
+        .pci_class = PCI_CLASS_MULTIMEDIA,
+        .pci_subclass = PCI_SUBCLASS_HD_AUDIO
+    };
+    expect(driver_matches_device(&generic_hda, &audio),
+           "generic HDA driver matches PCI multimedia/audio class across vendors");
+
     driver_t wildcard = { .name = "wildcard" };
     expect(driver_matches_device(&wildcard, &ahci),
            "all-zero match criteria bind to any present PCI device");
