@@ -32,12 +32,14 @@ extern int driver_capacity;
 #define PCI_CLASS_STORAGE     0x01
 #define PCI_CLASS_NETWORK     0x02
 #define PCI_CLASS_DISPLAY     0x03
+#define PCI_CLASS_MULTIMEDIA  0x04
 #define PCI_CLASS_INPUT       0x09
 #define PCI_CLASS_SERIAL      0x07
 
 /* Storage subclasses */
 #define PCI_SUBCLASS_IDE      0x01
 #define PCI_SUBCLASS_AHCI     0x06
+#define PCI_SUBCLASS_HD_AUDIO 0x03
 #define PCI_SUBCLASS_NVME     0x08
 
 /* Network subclasses */
