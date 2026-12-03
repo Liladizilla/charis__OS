@@ -9,6 +9,9 @@ HOST_CC ?= gcc
 # set CROSS_COMPILE=x86_64-elf- to require the cross compiler explicitly.
 CROSS_COMPILE ?= $(if $(shell command -v x86_64-elf-gcc 2>/dev/null),x86_64-elf-,)
 GCC = $(CROSS_COMPILE)gcc
+# Enable compiler cache when ccache is installed (CI and local builds).
+CCACHE ?= $(shell command -v ccache 2>/dev/null)
+CCACHE_CMD = $(if $(strip $(CCACHE)),$(CCACHE) ,)
 LD = $(CROSS_COMPILE)ld
 NASM ?= nasm
 QEMU ?= qemu-system-x86_64
@@ -128,7 +131,7 @@ $(FONT_SOURCE): tools/genfont.py
 
 $(FONT_OBJ): $(FONT_SOURCE)
 	mkdir -p $(BUILD_DIR)
-	$(GCC) $(GCC_FLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CCACHE_CMD)$(GCC) $(GCC_FLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/kernel.elf: $(ALL_OBJS) link.ld
 	$(LD) $(LD_FLAGS) -o $@ $(ALL_OBJS)
@@ -229,11 +232,11 @@ $(BUILD_DIR)/%.o: $(BOOT_DIR)/%.asm
 
 $(BUILD_DIR)/%.o: $(KERNEL_DIR)/%.c
 	mkdir -p $(BUILD_DIR)
-	$(GCC) $(GCC_FLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
+	$(CCACHE_CMD)$(GCC) $(GCC_FLAGS) $(EXTRA_CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/vmm_test.o: $(KERNEL_DIR)/vmm_test.c
 	mkdir -p $(BUILD_DIR)
-	$(GCC) $(GCC_FLAGS) -DRUN_VMM_TESTS -c -o $@ $<
+	$(CCACHE_CMD)$(GCC) $(GCC_FLAGS) -DRUN_VMM_TESTS -c -o $@ $<
 
 $(BUILD_DIR)/%.o: $(KERNEL_DIR)/asm/%.asm
 	mkdir -p $(BUILD_DIR)
