@@ -45,3 +45,18 @@ Pull-request artifacts are validation outputs, not release images. Never assembl
 ## Current release boundary
 
 The current project can boot a freestanding x86-64 kernel through GRUB2/Multiboot2 and run its native kernel-owned desktop shell. It is not yet a general-purpose production desktop OS. Complete userspace, a stable public executable/application ABI, broader device drivers, complete security enforcement, writable everyday file workflows and real-hardware compatibility still require implementation and validation. Release claims must match the evidence available for the specific commit and image.
+
+## Automated release image publication
+
+The `.github/workflows/release-images.yml` workflow runs when a version tag
+(`v*`) is pushed. It only publishes a tag whose commit is reachable from
+`main` and has a successful main-branch CI run for the same commit. It then
+builds graphical and text-only ISO/USB images from that exact tagged tree,
+runs BIOS and UEFI QEMU boot gates for CD, IDE raw-disk and USB mass-storage presentations, verifies that each ISO/USB pair is byte-identical,
+creates SHA-256 checksums and publishes the assets to the matching GitHub
+Release. Existing releases are never silently overwritten.
+
+The release workflow requires BIOS and UEFI QEMU checks, but those are still
+emulator checks. A physical-hardware test must be recorded separately using
+[the hardware qualification matrix](./HARDWARE_QUALIFICATION.md). A successful
+release job must never be described as proof that CharisOS runs on every PC.

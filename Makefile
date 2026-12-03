@@ -328,12 +328,20 @@ run-usb-uefi: $(USB_IMG)
 verify-boot: $(VM_ISO) $(USB_IMG) elf-test
 	./tools/verify-boot.sh $(VM_ISO)
 	./tools/verify-boot.sh $(USB_IMG) --disk
+	./tools/verify-boot.sh $(USB_IMG) --usb
 	./tools/verify-boot.sh $(VM_ISO) --elf-test-disk $(ELF_SMOKE_IMAGE)
 	@# Hardware acceleration is not optional coverage. TCG tolerates a class
 	@# of bug that faults here: the misnumbered SYSCALL MSRs shipped in every
 	@# release up to v1.1.0 passed the whole suite under emulation.
 	./tools/verify-boot.sh $(VM_ISO) --kvm
-	@if [ -f "$(OVMF)" ]; then 		OVMF="$(OVMF)" ./tools/verify-boot.sh $(VM_ISO) --uefi; 		OVMF="$(OVMF)" ./tools/verify-boot.sh $(USB_IMG) --disk --uefi; 		OVMF="$(OVMF)" ./tools/verify-boot.sh $(VM_ISO) --uefi --kvm; 	else 		echo "SKIP: no OVMF firmware at $(OVMF), skipping UEFI checks"; 	fi
+	@if [ -f "$(OVMF)" ]; then \
+		OVMF="$(OVMF)" ./tools/verify-boot.sh $(VM_ISO) --uefi; \
+		OVMF="$(OVMF)" ./tools/verify-boot.sh $(USB_IMG) --disk --uefi; \
+		OVMF="$(OVMF)" ./tools/verify-boot.sh $(USB_IMG) --usb --uefi; \
+		OVMF="$(OVMF)" ./tools/verify-boot.sh $(VM_ISO) --uefi --kvm; \
+	else \
+		echo "SKIP: no OVMF firmware at $(OVMF), skipping UEFI checks"; \
+	fi
 
 clean:
 	rm -rf $(BUILD_DIR) iso/boot/kernel.elf iso/boot/wallpaper.cwp iso/charisos.iso

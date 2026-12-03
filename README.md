@@ -351,8 +351,14 @@ qemu-system-x86_64 -cdrom build/charisos.iso -m 256M -nographic
 Both are produced by `grub-mkrescue`, which emits a *hybrid* image: an ISO9660
 filesystem plus a protective MBR, a GPT header, and GRUB loaders for both
 `i386-pc` (legacy BIOS) and `x86_64-efi` (UEFI). The two files are identical
-bytes; they are named for their intended use. The image is verified to boot in
-BIOS CD and raw-disk paths in CI. UEFI variants can be exercised with the\n`run-vm-uefi`, `run-usb-uefi` and `verify-boot` targets when compatible OVMF\nfirmware is installed; CI treats UEFI checks as advisory.
+bytes; they are named for their intended use. CI checks BIOS CD, raw IDE-disk
+and USB mass-storage emulation paths. The IDE-disk test and USB-storage test are
+separate: the latter attaches the raw image to QEMU's USB controller rather than
+presenting it as an IDE disk. UEFI variants can be exercised with the
+`run-vm-uefi`, `run-usb-uefi` and `verify-boot` targets when compatible OVMF
+firmware is installed; ordinary CI treats UEFI checks as advisory, while the
+release workflow requires BIOS and UEFI checks for CD, IDE-disk and USB-storage
+emulation. None of these emulated runs replaces physical-machine testing.
 
 ### Testing in a VM (GNOME Boxes / QEMU on Fedora)
 
@@ -383,6 +389,10 @@ first in the boot order if the machine also has an installed OS.
 
 **Bare-metal caveats — read before testing.** The kernel is narrower than a
 normal bootloader in ways that matter on real hardware:
+
+See the [physical hardware qualification matrix](./docs/HARDWARE_QUALIFICATION.md)
+for the exact tested/unsupported matrix and the evidence required before claiming
+support for a particular PC. QEMU/VirtualBox success is not a bare-metal test.
 
 - **Storage is legacy primary-master ATA PIO only** (ports `0x1F0`–`0x1F7`). ATA IDENTIFY reports model, serial, firmware, logical-sector size and total capacity. Read/write access remains 512-byte LBA28, bounded to the reported addressable range. LBA48 capacity is recorded but LBA48 I/O, primary-slave/secondary-channel discovery, AHCI, NVMe and USB storage are not implemented. The installer has no partition writer. Read-only MBR and bounded EBR logical-partition discovery, plus primary and backup GPT header/entry-array validation, are available. Backup verification remains limited by the current LBA28 PIO access window; see the [storage discovery contract](./docs/installer-storage.md).
   There is no AHCI or NVMe driver, so on a machine that only exposes AHCI there
