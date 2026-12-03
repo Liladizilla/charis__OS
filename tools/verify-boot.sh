@@ -108,13 +108,14 @@ elif [ "$ATTACH" = "usb" ]; then
     DRIVE=(-drive "if=none,id=charisos_usb,file=$IMAGE,format=raw,snapshot=on"
            -usb
            -device usb-storage,drive=charisos_usb,bootindex=1)
-    BOOT_ORDER=(-boot order=c)
 else
     DRIVE=(-cdrom "$IMAGE")
 fi
 if [ -n "$ELF_TEST_DISK" ]; then
     DRIVE+=(-drive "file=$ELF_TEST_DISK,format=raw,if=ide,index=0,snapshot=on")
     BOOT_ORDER=(-boot order=d)
+elif [ "$ATTACH" = "usb" ]; then
+    BOOT_ORDER=(-boot order=c)
 else
     BOOT_ORDER=()
 fi
