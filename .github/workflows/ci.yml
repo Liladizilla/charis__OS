@@ -281,6 +281,11 @@ jobs:
           ./tools/verify-boot.sh build/charisos-vm.iso \
             --elf-test-disk build/elf-smoke-disk.img
 
+      - name: Boot raw CharisOS image through USB mass storage
+        run: |
+          set -e
+          ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 45
+
       - name: Authorized ELF exec boots in a fresh address space
         run: |
           set -e
