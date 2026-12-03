@@ -69,6 +69,8 @@ int main(void) {
            bar.kind == PCI_BAR_MEMORY64 &&
            bar.address == 0x00000012FEDC0000ULL,
            "device BAR helper combines the next raw BAR slot for 64-bit BAR");
+    expect(!pci_get_bar_info(&device, 1u, &bar),
+           "high dword of a 64-bit BAR is not exposed as a second BAR");
     expect(pci_get_bar_info(&device, 5u, &bar) &&
            bar.kind == PCI_BAR_MEMORY32 &&
            bar.address == 0xFEBF0000u,
