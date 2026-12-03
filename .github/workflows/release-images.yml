@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git fetch origin main
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
             echo "Refusing to publish: this tag does not point to a commit on main."
             exit 1
@@ -76,6 +76,22 @@ jobs:
           make images
           make images-text
           cp build/kernel.elf build/charisos-kernel.elf
+
+      - name: Inspect hybrid ISO boot catalog and raw USB layout
+        run: |
+          set -euo pipefail
+          report="$(xorriso -indev build/charisos-vm.iso -report_el_torito plain 2>&1)"
+          printf '%s\n' "$report"
+          printf '%s\n' "$report" | grep -qi 'BIOS' || {
+            echo "ISO does not advertise a BIOS El Torito boot entry."
+            exit 1
+          }
+          printf '%s\n' "$report" | grep -qi 'UEFI' || {
+            echo "ISO does not advertise a UEFI El Torito boot entry."
+            exit 1
+          }
+          test -s build/charisos-usb.img
+          fdisk -l build/charisos-usb.img
 
       - name: Verify BIOS CD, raw-disk, ELF and text-only boot paths
         run: |
