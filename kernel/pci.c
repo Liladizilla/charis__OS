@@ -69,7 +69,7 @@ int pci_scan(void) {
 
                 u32 interrupt =
                     pci_read_config_dword((u8)bus, dev, func, 0x3Cu);
-                entry->irq = (u8)((interrupt >> 8) & 0xFFu);
+                entry->irq = (u8)(interrupt & 0xFFu);
 
                 pci_count++;
             }
