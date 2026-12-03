@@ -80,14 +80,14 @@ jobs:
       - name: Inspect hybrid ISO boot catalog and raw USB layout
         run: |
           set -euo pipefail
-          report="$(xorriso -indev build/charisos-vm.iso -report_el_torito plain 2>&1)"
+          report="$(xorriso -indev build/charisos-vm.iso -report_el_torito as_mkisofs 2>&1)"
           printf '%s\n' "$report"
-          printf '%s\n' "$report" | grep -qi 'BIOS' || {
-            echo "ISO does not advertise a BIOS El Torito boot entry."
+          printf '%s\n' "$report" | grep -Eq '(^|[[:space:]])-b([[:space:]]|$)' || {
+            echo "ISO does not expose a BIOS El Torito boot image."
             exit 1
           }
-          printf '%s\n' "$report" | grep -qi 'UEFI' || {
-            echo "ISO does not advertise a UEFI El Torito boot entry."
+          printf '%s\n' "$report" | grep -Eq '(^|[[:space:]])-e([[:space:]]|$)' || {
+            echo "ISO does not expose a UEFI El Torito boot image."
             exit 1
           }
           test -s build/charisos-usb.img
