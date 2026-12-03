@@ -7,7 +7,7 @@ The scanner now reads aligned 32-bit configuration registers and decodes the
 class/revision register at offset 0x08 as revision, programming interface,
 subclass and class code. The header-type byte is taken from offset 0x0E.
 
-Device records retain the full 32-bit value of each implemented BAR slot. Driver matching now honors zero-valued wildcard vendor/device/class/subclass/programming-interface fields, so a controller-class driver can match devices from multiple vendors without hard-coded IDs.
+Device records retain the full 32-bit value of each implemented BAR slot. Driver matching honors zero-valued wildcard vendor/device/class/subclass/programming-interface fields, allowing controller-class drivers to match across vendors. The existing HDA registration now matches the PCI multimedia/audio class (0x04/0x03), then filters the supported device IDs in its probe callback. Driver matching now honors zero-valued wildcard vendor/device/class/subclass/programming-interface fields, so a controller-class driver can match devices from multiple vendors without hard-coded IDs.
 The decoder distinguishes I/O BARs, 32-bit memory BARs and 64-bit memory BAR
 pairs, masks the flag bits from the address, preserves the prefetchable flag
 and prevents a 64-bit BAR's high dword from being exposed as another BAR.
