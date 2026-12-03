@@ -93,12 +93,19 @@ jobs:
           test -s build/charisos-usb.img
           fdisk -l build/charisos-usb.img
 
-      - name: Verify BIOS CD, raw-disk, ELF and text-only boot paths
+      - name: Verify BIOS CD, IDE, USB, ELF and text-only boot paths
         run: |
           set -euo pipefail
-          make verify-boot
-          ./tools/verify-boot.sh build/charisos-text.iso
-          ./tools/verify-boot.sh build/charisos-text-usb.img --disk
+          make elf-test
+          ./tools/verify-boot.sh build/charisos-vm.iso --timeout 45
+          ./tools/verify-boot.sh build/charisos-usb.img --disk --timeout 45
+          ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 45
+          ./tools/verify-boot.sh build/charisos-vm.iso \
+            --elf-test-disk build/elf-smoke-disk.img --timeout 45
+          ./tools/verify-boot.sh build/charisos-vm.iso --kvm --timeout 45
+          ./tools/verify-boot.sh build/charisos-text.iso --timeout 45
+          ./tools/verify-boot.sh build/charisos-text-usb.img --disk --timeout 45
+          ./tools/verify-boot.sh build/charisos-text-usb.img --usb --timeout 45
 
       - name: Require UEFI CD, IDE-disk and USB-storage boot validation
         env:
