@@ -286,6 +286,14 @@ jobs:
           ./tools/verify-boot.sh build/charisos-vm.iso \
             --elf-test-disk build/elf-smoke-disk.img
 
+      - name: Verify ATA LBA48 backup GPT reads above the 32-bit LBA boundary
+        run: |
+          set -euo pipefail
+          python3 tools/create_lba48_gpt_disk.py build/lba48-gpt-test.raw
+          ./tools/verify-boot.sh build/charisos-vm.iso \
+            --storage-test-disk build/lba48-gpt-test.raw \
+            --require-gpt-backup --timeout 90
+
       - name: Authorized ELF exec boots in a fresh address space
         run: |
           set -e
