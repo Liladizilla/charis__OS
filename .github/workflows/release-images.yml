@@ -1,0 +1,163 @@
+name: Publish verified release images
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build, qualify and publish boot images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require a mainline commit and successful main CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "Refusing to publish: this tag does not point to a commit on main."
+            exit 1
+          }
+          ci_runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+            --commit "$GITHUB_SHA" --event push --json conclusion --limit 20)"
+          if ! printf '%s' "$ci_runs" | jq -e 'any(.[]; .conclusion == "success")' >/dev/null; then
+            echo "Refusing to publish: no successful main-branch CI run exists for $GITHUB_SHA."
+            exit 1
+          fi
+
+      - name: Install build and boot-validation dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential nasm qemu-system-x86 \
+            grub-pc-bin grub-efi-amd64-bin grub-common xorriso \
+            mtools dosfstools curl python3 python3-pil fonts-inter ovmf
+
+      - name: Resolve UEFI firmware
+        id: firmware
+        run: |
+          set -euo pipefail
+          for candidate in \
+            /usr/share/OVMF/OVMF_CODE.fd \
+            /usr/share/edk2/ovmf/OVMF_CODE.fd \
+            /usr/share/edk2-ovmf/OVMF_CODE.fd \
+            /usr/share/qemu/OVMF.fd \
+            /usr/share/OVMF/OVMF_CODE_4M.fd; do
+            if [ -f "$candidate" ]; then
+              echo "ovmf=$candidate" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No OVMF firmware found. A release must pass BIOS and UEFI image checks."
+          exit 1
+
+      - name: Verify build toolchain
+        run: make check-tools
+
+      - name: Build graphical and text-only release images
+        run: |
+          set -euo pipefail
+          make images
+          make images-text
+          cp build/kernel.elf build/charisos-kernel.elf
+
+      - name: Verify BIOS CD, raw-disk, ELF and text-only boot paths
+        run: |
+          set -euo pipefail
+          make verify-boot
+          ./tools/verify-boot.sh build/charisos-text.iso
+          ./tools/verify-boot.sh build/charisos-text-usb.img --disk
+
+      - name: Require UEFI CD and raw-disk boot validation
+        env:
+          OVMF: ${{ steps.firmware.outputs.ovmf }}
+        run: |
+          set -euo pipefail
+          VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-vm.iso --uefi --timeout 45
+          VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-usb.img --disk --uefi --timeout 45
+
+      - name: Verify image pairs and generate checksums
+        run: |
+          set -euo pipefail
+          cmp -s build/charisos-vm.iso build/charisos-usb.img
+          cmp -s build/charisos-text.iso build/charisos-text-usb.img
+          (
+            cd build
+            sha256sum \
+              charisos-vm.iso \
+              charisos-usb.img \
+              charisos-text.iso \
+              charisos-text-usb.img \
+              charisos-kernel.elf > SHA256SUMS
+          )
+
+      - name: Create GitHub release and upload tested images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Refusing to replace published binaries automatically."
+            exit 1
+          fi
+
+          cat > build/RELEASE_NOTES.md <<EOF
+          # CharisOS $tag
+
+          Built from main commit: $GITHUB_SHA
+
+          ## Boot validation
+
+          The release job passed BIOS CD, raw-disk/USB, text-only, ELF smoke-test,
+          and UEFI CD plus raw-disk boot checks in QEMU. The matching main-branch
+          CI run also passed before this release job started.
+
+          These results validate the recorded firmware/emulator configurations.
+          They do not prove compatibility with every physical PC. Physical
+          qualification must be reported separately in the hardware matrix.
+
+          ## Current hardware boundary
+
+          CharisOS requires an x86-64 CPU and GRUB2/Multiboot2 handoff. Storage
+          and input drivers are still limited; AHCI, NVMe and USB host-controller
+          support are not yet complete. Secure Boot and broad graphics/device
+          compatibility must not be assumed. Read the README's bare-metal
+          caveats before testing on physical hardware.
+
+          ## Files
+
+          - charisos-vm.iso: hybrid ISO for CD/DVD boot
+          - charisos-usb.img: same hybrid image for raw USB flashing
+          - charisos-text.iso: VGA text-only fallback image
+          - charisos-text-usb.img: text-only raw USB image
+          - charisos-kernel.elf: kernel ELF for inspection
+          - SHA256SUMS: SHA-256 checksums for all images
+          EOF
+
+          gh release create "$tag" \
+            build/charisos-vm.iso \
+            build/charisos-usb.img \
+            build/charisos-text.iso \
+            build/charisos-text-usb.img \
+            build/charisos-kernel.elf \
+            build/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "CharisOS $tag" \
+            --notes-file build/RELEASE_NOTES.md
