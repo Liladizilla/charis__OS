@@ -17,10 +17,10 @@
 # own output on a runner with no TTY.
 #
 # Usage:
-#   verify-boot.sh <image> [--disk] [--uefi] [--elf-test-disk PATH] [--expect-elf-exec] [--require-ipc-wait] [--require-ipc-service] [--timeout SECONDS]
+#   verify-boot.sh <image> [--disk] [--usb] [--uefi] [--elf-test-disk PATH] [--expect-elf-exec] [--require-ipc-wait] [--require-ipc-service] [--timeout SECONDS]
 #
-#   --disk     attach the image as a raw hard disk (a flashed USB stick)
-#              instead of a CD-ROM
+#   --disk     attach the raw image as an emulated IDE hard disk
+#   --usb      attach the raw image as a USB mass-storage device
 #   --uefi     boot with OVMF instead of legacy BIOS
 #   --kvm      use KVM hardware acceleration when the host allows it
 #
@@ -58,6 +58,7 @@ usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --disk)   ATTACH="disk"; shift ;;
+        --usb)    ATTACH="usb"; shift ;;
         --uefi)   FIRMWARE="${OVMF:-/usr/share/edk2/ovmf/OVMF_CODE.fd}"; shift ;;
         --kvm)    USE_KVM=1; shift ;;
         --elf-test-disk) ELF_TEST_DISK="$2"; shift 2 ;;
@@ -89,18 +90,25 @@ mkdir -p "$BUILD_DIR"
 
 MODE="cd"
 [ "$ATTACH" = "disk" ] && MODE="disk"
+[ "$ATTACH" = "usb" ] && MODE="usb"
 LOG="$BUILD_DIR/verify-$MODE.log"
 [ -n "$FIRMWARE" ] && LOG="$BUILD_DIR/verify-$MODE-uefi.log"
 [ "$USE_KVM" = "1" ] && LOG="$LOG-kvm"
 
 # Build the QEMU argument list.
 if [ "$ATTACH" = "disk" ]; then
-    # snapshot=on is essential, not a nicety: UEFI firmware writes back to the
-    # medium it booted from (GPT/boot-entry state), so without it a UEFI test
-    # run silently mutates the artifact and the published checksum stops
-    # matching. Firmware touching a real USB stick is normal and harmless;
-    # corrupting the build output is not.
+    # This path presents the raw hybrid image as an IDE hard disk. It checks
+    # the image's disk layout, not a USB host-controller or USB boot path.
+    # snapshot=on prevents firmware writes from mutating the build artifact.
     DRIVE=(-drive "file=$IMAGE,format=raw,if=ide,snapshot=on")
+elif [ "$ATTACH" = "usb" ]; then
+    # Present the same raw hybrid image through an emulated USB mass-storage
+    # device. -usb creates QEMU's default USB controller; the bootindex gives
+    # firmware the USB disk as the first hard-disk boot candidate.
+    DRIVE=(-drive "if=none,id=charisos_usb,file=$IMAGE,format=raw,snapshot=on"
+           -usb
+           -device usb-storage,drive=charisos_usb,bootindex=1)
+    BOOT_ORDER=(-boot order=c)
 else
     DRIVE=(-cdrom "$IMAGE")
 fi
