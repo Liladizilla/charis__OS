@@ -26,10 +26,12 @@ static driver_t hda_driver = {
     .name = "intel_hda",
     .probe = hda_driver_probe,
     .remove = NULL,
-    .vendor_id = 0x8086,   /* Intel */
-    .device_id = 0x2668,   /* Intel ICH HDA */
-    .pci_class = PCI_CLASS_SERIAL, /* Audio controller class */
-    .pci_subclass = 0x03   /* HDA subclass */
+    /* Match the PCI audio class, then let the probe filter supported
+     * vendor/device IDs. This keeps Intel and AMD HDA IDs reachable. */
+    .vendor_id = 0,
+    .device_id = 0,
+    .pci_class = PCI_CLASS_MULTIMEDIA,
+    .pci_subclass = PCI_SUBCLASS_HD_AUDIO
 };
 
 void driver_init(void) {
