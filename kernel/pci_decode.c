@@ -60,6 +60,16 @@ bool pci_get_bar_info(const pci_device_t* device, u8 index,
         index >= PCI_BAR_COUNT)
         return false;
 
+    /* A 64-bit memory BAR owns the following slot as its high dword; that
+     * slot must never be exposed as an independent BAR. */
+    if (index > 0u) {
+        pci_bar_info_t previous;
+        if (pci_decode_bar(device->bar[index - 1u], device->bar[index],
+                           true, &previous) &&
+            previous.kind == PCI_BAR_MEMORY64)
+            return false;
+    }
+
     bool has_next = index + 1u < device->bar_count;
     u32 high = has_next ? device->bar[index + 1u] : 0u;
     return pci_decode_bar(device->bar[index], high, has_next, output);
