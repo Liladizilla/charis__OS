@@ -102,9 +102,9 @@ jobs:
       - name: Boot smoke test
         run: |
           set -euo pipefail
-          ./tools/verify-boot.sh build/charisos-vm.iso --timeout 25
+          VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-vm.iso --timeout 25
           if grep -q -- '--usb' tools/verify-boot.sh; then
-            ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 25
+            VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 25
           fi
 
   build-and-test:
@@ -401,17 +401,17 @@ jobs:
         # BIOS checks run even when OVMF is absent.
         run: |
           set -e
-          ./tools/verify-boot.sh build/charisos-vm.iso
-          ./tools/verify-boot.sh build/charisos-usb.img --disk
+          ./tools/verify-boot.sh build/charisos-vm.iso --timeout 30
+          ./tools/verify-boot.sh build/charisos-usb.img --disk --timeout 30
           ./tools/verify-boot.sh build/charisos-vm.iso \
-            --elf-test-disk build/elf-smoke-disk.img
+            --elf-test-disk build/elf-smoke-disk.img --timeout 30
 
       - name: Authorized ELF exec boots in a fresh address space
         run: |
           set -e
           make images-elf-exec-test
           ./tools/verify-boot.sh build/elf-exec-test/charisos-vm.iso \
-            --elf-test-disk build/elf-smoke-disk.img --expect-elf-exec
+            --elf-test-disk build/elf-smoke-disk.img --expect-elf-exec --timeout 30
 
           # UEFI checks are firmware-dependent and remain advisory on CI.
           # OVMF ships in two shapes and lives in different places across
@@ -460,25 +460,25 @@ jobs:
         run: |
           set -e
           make images-vmm-test
-          BUILD_DIR=build/vmm-test ./tools/verify-boot.sh build/vmm-test/charisos-vm.iso --require-vmm-tests
+          BUILD_DIR=build/vmm-test ./tools/verify-boot.sh build/vmm-test/charisos-vm.iso --require-vmm-tests --timeout 30
 
       - name: Verify waitpid status, child ownership and orphan reaping
         run: |
           set -e
           make images-waitpid-test
-          BUILD_DIR=build/waitpid-test ./tools/verify-boot.sh build/waitpid-test/charisos-vm.iso --require-waitpid
+          BUILD_DIR=build/waitpid-test ./tools/verify-boot.sh build/waitpid-test/charisos-vm.iso --require-waitpid --timeout 30
 
       - name: Verify blocking IPC waiter wake and peer-close in QEMU
         run: |
           set -e
           make images-ipc-wait-test
-          BUILD_DIR=build/ipc-wait-test ./tools/verify-boot.sh build/ipc-wait-test/charisos-vm.iso --require-ipc-wait
+          BUILD_DIR=build/ipc-wait-test ./tools/verify-boot.sh build/ipc-wait-test/charisos-vm.iso --require-ipc-wait --timeout 30
 
       - name: Verify authenticated IPC service rendezvous in QEMU
         run: |
           set -e
           make images-ipc-service-test
-          BUILD_DIR=build/ipc-service-test ./tools/verify-boot.sh build/ipc-service-test/charisos-vm.iso --require-ipc-service
+          BUILD_DIR=build/ipc-service-test ./tools/verify-boot.sh build/ipc-service-test/charisos-vm.iso --require-ipc-service --timeout 30
 
       - name: Boot kernel-stack guard IST containment test
         run: |
