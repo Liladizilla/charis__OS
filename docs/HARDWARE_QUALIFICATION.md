@@ -42,6 +42,24 @@ sudo dd if=charisos-usb.img of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
+## Emulated boot coverage
+
+The automated test script has three distinct media presentations:
+
+- CD/DVD: the hybrid ISO is attached with QEMU's CD-ROM device.
+- Raw disk: the same image is attached as an IDE hard disk using
+  `--disk`. This tests the system-area disk layout, but it is not a USB test.
+- USB mass storage: the same image is attached through QEMU's USB controller
+  and a USB mass-storage device using `--usb`. This exercises the firmware's
+  USB-storage boot path within QEMU.
+
+The CI workflow runs BIOS CD, IDE raw-disk and USB mass-storage tests. The
+release workflow additionally requires UEFI CD, IDE raw-disk and USB
+mass-storage tests. These results only validate the configured QEMU firmware
+and devices. They do not prove that a physical motherboard's firmware, USB
+controller, Secure Boot policy, storage controller or input devices are
+compatible.
+
 ## Required test matrix
 
 Record one result per physical machine and boot mode. Do not mark a mode passed
