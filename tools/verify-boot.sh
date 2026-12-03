@@ -114,9 +114,9 @@ fi
 if [ -n "$ELF_TEST_DISK" ]; then
     DRIVE+=(-drive "file=$ELF_TEST_DISK,format=raw,if=ide,index=0,snapshot=on")
     BOOT_ORDER=(-boot order=d)
-elif [ "$ATTACH" = "usb" ]; then
-    BOOT_ORDER=(-boot order=c)
 else
+    # USB mode uses the per-device bootindex set on usb-storage. Do not also
+    # set a global -boot order, which can conflict with device boot indices.
     BOOT_ORDER=()
 fi
 
