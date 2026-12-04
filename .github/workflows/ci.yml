@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "assets/**"
   workflow_dispatch:
 
 # Avoid wasting runners on superseded commits from the same branch.
@@ -12,8 +17,99 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quick-draft-pr:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
+    name: Quick Draft PR Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install quick validation dependencies
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            echo 'https://archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          timeout 420s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update
+          timeout 720s sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends \
+            build-essential nasm qemu-system-x86 grub-pc-bin grub-common \
+            xorriso mtools dosfstools curl python3 python3-pil fonts-inter ccache
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('Makefile', 'link.ld', 'boot/**/*.asm', 'kernel/**/*.c', 'include/**/*.h') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Check source-script syntax
+        run: |
+          set -euo pipefail
+          find tools -maxdepth 1 -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          python3 -m compileall -q tools
+
+      - name: Build the kernel and boot images
+        run: |
+          set -euo pipefail
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
+          mkdir -p "$CCACHE_DIR"
+          ccache --max-size=1G
+          make check-tools
+          make images
+          objdump -d -Mintel build/kernel.elf > /tmp/charisos-kernel.dis
+          if grep -Eiq '[[:space:]](shlx|shrx|sarx|mulx|bzhi|pdep|pext|rorx|andn|bextr|blsi|blsr|blsmsk|tzcnt|lzcnt|popcnt|crc32|adcx|adox)[[:space:]]' /tmp/charisos-kernel.dis; then
+            echo "ERROR: non-baseline x86-64 instruction found"
+            exit 1
+          fi
+
+      - name: Run fast PCI regression checks
+        run: |
+          set -euo pipefail
+          if [ -f tests/pci_decode_test.c ]; then
+            gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_decode_test.c kernel/pci_decode.c -o /tmp/pci_decode_test
+            /tmp/pci_decode_test
+          fi
+          if [ -f tests/pci_scan_test.c ]; then
+            gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/pci_scan_test.c kernel/pci.c kernel/pci_decode.c -o /tmp/pci_scan_test
+            /tmp/pci_scan_test
+          fi
+          if [ -f tests/driver_match_test.c ]; then
+            gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/driver_match_test.c kernel/driver_match.c -o /tmp/driver_match_test
+            /tmp/driver_match_test
+          fi
+
+      - name: Run fast ATA LBA48 regression checks
+        run: |
+          set -euo pipefail
+          if [ -f tests/ata_pio_lba48_test.c ]; then
+            gcc -std=gnu11 -Wall -Wextra -Werror -Iinclude tests/ata_pio_lba48_test.c kernel/ata.c kernel/ata_identify.c -o /tmp/ata_pio_lba48_test
+            /tmp/ata_pio_lba48_test
+          fi
+          if [ -f tools/create_lba48_gpt_disk.py ]; then
+            python3 -m py_compile tools/create_lba48_gpt_disk.py
+            python3 tools/create_lba48_gpt_disk.py build/lba48-gpt-test.raw
+            ./tools/verify-boot.sh build/charisos-vm.iso \
+              --storage-test-disk build/lba48-gpt-test.raw \
+              --require-gpt-backup --timeout 25
+          fi
+
+      - name: Boot smoke test
+        run: |
+          set -euo pipefail
+          VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-vm.iso --timeout 25
+          if grep -q -- '--usb' tools/verify-boot.sh; then
+            VERIFY_RETRIES=1 ./tools/verify-boot.sh build/charisos-usb.img --usb --timeout 25
+          fi
+
   build-and-test:
-    name: Build, Boot & Ring-3 Test
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: Full Build, Boot & Ring-3 Regression
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -45,7 +141,21 @@ jobs:
             curl \
             python3 \
             python3-pil \
-            fonts-inter
+            fonts-inter \
+            ccache
+
+      - name: Configure compiler cache directory
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.ccache"
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('Makefile', 'link.ld', 'boot/**/*.asm', 'kernel/**/*.c', 'include/**/*.h') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
 
       - name: Verify build toolchain
         run: make check-tools
@@ -291,10 +401,10 @@ jobs:
         # BIOS checks run even when OVMF is absent.
         run: |
           set -e
-          ./tools/verify-boot.sh build/charisos-vm.iso
-          ./tools/verify-boot.sh build/charisos-usb.img --disk
+          ./tools/verify-boot.sh build/charisos-vm.iso --timeout 30
+          ./tools/verify-boot.sh build/charisos-usb.img --disk --timeout 30
           ./tools/verify-boot.sh build/charisos-vm.iso \
-            --elf-test-disk build/elf-smoke-disk.img
+            --elf-test-disk build/elf-smoke-disk.img --timeout 30
 
       - name: Boot raw CharisOS image through USB mass storage
         run: |
@@ -306,7 +416,7 @@ jobs:
           set -e
           make images-elf-exec-test
           ./tools/verify-boot.sh build/elf-exec-test/charisos-vm.iso \
-            --elf-test-disk build/elf-smoke-disk.img --expect-elf-exec
+            --elf-test-disk build/elf-smoke-disk.img --expect-elf-exec --timeout 30
 
           # UEFI checks are firmware-dependent and remain advisory on CI.
           # OVMF ships in two shapes and lives in different places across
@@ -357,25 +467,25 @@ jobs:
         run: |
           set -e
           make images-vmm-test
-          BUILD_DIR=build/vmm-test ./tools/verify-boot.sh build/vmm-test/charisos-vm.iso --require-vmm-tests
+          BUILD_DIR=build/vmm-test ./tools/verify-boot.sh build/vmm-test/charisos-vm.iso --require-vmm-tests --timeout 30
 
       - name: Verify waitpid status, child ownership and orphan reaping
         run: |
           set -e
           make images-waitpid-test
-          BUILD_DIR=build/waitpid-test ./tools/verify-boot.sh build/waitpid-test/charisos-vm.iso --require-waitpid
+          BUILD_DIR=build/waitpid-test ./tools/verify-boot.sh build/waitpid-test/charisos-vm.iso --require-waitpid --timeout 30
 
       - name: Verify blocking IPC waiter wake and peer-close in QEMU
         run: |
           set -e
           make images-ipc-wait-test
-          BUILD_DIR=build/ipc-wait-test ./tools/verify-boot.sh build/ipc-wait-test/charisos-vm.iso --require-ipc-wait
+          BUILD_DIR=build/ipc-wait-test ./tools/verify-boot.sh build/ipc-wait-test/charisos-vm.iso --require-ipc-wait --timeout 30
 
       - name: Verify authenticated IPC service rendezvous in QEMU
         run: |
           set -e
           make images-ipc-service-test
-          BUILD_DIR=build/ipc-service-test ./tools/verify-boot.sh build/ipc-service-test/charisos-vm.iso --require-ipc-service
+          BUILD_DIR=build/ipc-service-test ./tools/verify-boot.sh build/ipc-service-test/charisos-vm.iso --require-ipc-service --timeout 30
 
       - name: Boot kernel-stack guard IST containment test
         run: |
